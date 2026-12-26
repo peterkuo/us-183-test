@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="US IRS 183-Day Substantial Presence Test calculator with F-1 exempt years, OPT 90-day unemployment cap, and H-1B 60-day grace period countdown. 100% local.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="IRS 183-Day &amp; Visa Clock">
+  <meta property="og:description" content="Offline-ready US IRS 183-Day Substantial Presence Test, OPT 90-day unemployment cap, and H-1B 60-day grace period calculator. Passport dates stay local.">
+  <title>IRS 183-Day &amp; Visa Clock</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="app-header">
+      <div class="title-wrap">
+        <strong class="app-name" data-text="appTitle">IRS 183-Day &amp; Visa Clock</strong>
+        <span class="meta-line" dir="ltr"><small id="version">v001 · Beta</small> <small class="author-tag">by TaiOne</small></span>
+      </div>
+      <button id="help" type="button" aria-label="Help &amp; Legal Sources" aria-haspopup="dialog">?</button>
+    </header>
+
+    <div class="privacy-strip">
+      <svg class="icon-inline" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <span data-text="regionTag">US Tax &amp; Visa · 100% Local · Zero Upload</span>
+    </div>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span id="errorText">Something went wrong restoring saved state.</span>
+      <div class="error-actions">
+        <button id="errorReset" type="button" class="btn-subtle">Reset Saved Data</button>
+        <button id="errorReload" type="button" class="btn-subtle">Reload</button>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Calculator Mode">
+      <button id="tabSpt" type="button" role="tab" aria-selected="true" aria-controls="panelSpt">183-Day SPT</button>
+      <button id="tabOpt" type="button" role="tab" aria-selected="false" aria-controls="panelOpt">OPT 90-Day</button>
+      <button id="tabH1b" type="button" role="tab" aria-selected="false" aria-controls="panelH1b">H-1B 60-Day</button>
+    </nav>
+
+    <section id="panelSpt" class="panel" role="tabpanel" aria-labelledby="tabSpt">
+      <div class="card hero-card">
+        <div class="card-top">
+          <label class="inline-field">
+            <span>Tax Year</span>
+            <select id="sptYear" aria-label="Testing tax year">
+              <option value="2024">2024</option>
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+            </select>
+          </label>
+          <span id="sptBadge" class="badge badge-neutral">Nonresident</span>
+        </div>
+
+        <div class="hero-readout">
+          <output id="sptWeighted" dir="ltr">0.00</output>
+          <span class="hero-unit">/ 183 weighted days</span>
+        </div>
+
+        <div id="sptMeterTrack" class="meter" role="progressbar" aria-label="Substantial Presence Test progress" aria-valuemin="0" aria-valuemax="183" aria-valuenow="0">
+          <div id="sptMeterFill" class="meter-fill"></div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <span id="sptSafeLabel" class="stat-label">Safe Days Left in 2026</span>
+            <strong id="sptSafeLeft" class="stat-val num" dir="ltr">182 days</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">31-Day Year Floor</span>
+            <strong id="spt31Test" class="stat-val num" dir="ltr">0 / 31 days</strong>
+          </div>
+        </div>
+
+        <p id="sptNote" class="insight-note" hidden></p>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>3-Year Weighted Ledger</h2>
+          <span class="sub-hint">Y + ⅓(Y−1) + ⅙(Y−2)</span>
+        </div>
+        <div class="ledger" role="group" aria-label="Three-year day counts and F-1 exempt toggles">
+          <div class="ledger-row">
+            <div class="ledger-year">
+              <strong id="yrLabel0" class="num">2026</strong>
+              <span class="weight-pill">1×</span>
+            </div>
+            <button id="f1Btn0" type="button" class="toggle-pill" aria-pressed="false">F-1 Exempt</button>
+            <div class="ledger-days">
+              <input id="daysInput0" type="number" min="0" max="366" step="1" inputmode="numeric" aria-label="Countable days in testing year" placeholder="0">
+              <span id="daysSource0" class="days-source">Manual</span>
+            </div>
+            <span id="weightedOut0" class="ledger-weighted num" dir="ltr">0.00</span>
+          </div>
+
+          <div class="ledger-row">
+            <div class="ledger-year">
+              <strong id="yrLabel1" class="num">2025</strong>
+              <span class="weight-pill">⅓×</span>
+            </div>
+            <button id="f1Btn1" type="button" class="toggle-pill" aria-pressed="false">F-1 Exempt</button>
+            <div class="ledger-days">
+              <input id="daysInput1" type="number" min="0" max="366" step="1" inputmode="numeric" aria-label="Countable days in prior year" placeholder="0">
+              <span id="daysSource1" class="days-source">Manual</span>
+            </div>
+            <span id="weightedOut1" class="ledger-weighted num" dir="ltr">0.00</span>
+          </div>
+
+          <div class="ledger-row">
+            <div class="ledger-year">
+              <strong id="yrLabel2" class="num">2024</strong>
+              <span class="weight-pill">⅙×</span>
+            </div>
+            <button id="f1Btn2" type="button" class="toggle-pill" aria-pressed="false">F-1 Exempt</button>
+            <div class="ledger-days">
+              <input id="daysInput2" type="number" min="0" max="366" step="1" inputmode="numeric" aria-label="Countable days two years ago" placeholder="0">
+              <span id="daysSource2" class="days-source">Manual</span>
+            </div>
+            <span id="weightedOut2" class="ledger-weighted num" dir="ltr">0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>U.S. Stays (Passport Dates)</h2>
+          <div class="head-actions">
+            <button id="sptSample" type="button" class="btn-subtle">Sample</button>
+            <button id="addStay" type="button" class="btn-secondary">+ Add Stay</button>
+          </div>
+        </div>
+        <div id="stayList" class="entry-list"></div>
+        <p class="micro-note">Both arrival and departure days count (IRS Pub. 519). Overlapping stays merge automatically.</p>
+      </div>
+    </section>
+
+    <section id="panelOpt" class="panel" role="tabpanel" aria-labelledby="tabOpt" hidden>
+      <div class="card hero-card">
+        <div class="card-top">
+          <div class="seg-mini" role="group" aria-label="OPT Program Type">
+            <button id="optModeInitial" type="button" class="seg-btn" aria-pressed="true">Initial (90d)</button>
+            <button id="optModeStem" type="button" class="seg-btn" aria-pressed="false">STEM (150d)</button>
+          </div>
+          <span id="optBadge" class="badge badge-neutral">Enter EAD</span>
+        </div>
+
+        <div class="hero-readout">
+          <output id="optUsed" dir="ltr">0</output>
+          <span id="optCapUnit" class="hero-unit">/ 90 days used</span>
+        </div>
+
+        <div id="optMeterTrack" class="meter" role="progressbar" aria-label="OPT unemployment allowance used" aria-valuemin="0" aria-valuemax="90" aria-valuenow="0">
+          <div id="optMeterFill" class="meter-fill"></div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <span class="stat-label">Remaining Allowance</span>
+            <strong id="optRemaining" class="stat-val num" dir="ltr">90 days</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Clock &amp; Cap Exhaustion</span>
+            <strong id="optClockStatus" class="stat-val num">—</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>EAD Authorization Window</h2>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span>EAD Start Date</span>
+            <input id="optEadStart" type="date">
+          </label>
+          <label class="field">
+            <span>EAD End Date (Optional)</span>
+            <input id="optEadEnd" type="date">
+          </label>
+          <label class="field">
+            <span>Evaluate As Of</span>
+            <input id="optAsOf" type="date">
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>Employment Periods</h2>
+          <div class="head-actions">
+            <button id="optSample" type="button" class="btn-subtle">Sample</button>
+            <button id="addJob" type="button" class="btn-secondary">+ Add Job</button>
+          </div>
+        </div>
+        <div id="jobList" class="entry-list"></div>
+        <p class="micro-note">Counts calendar days without qualifying employment from EAD start through evaluation date (8 C.F.R. § 214.2(f)).</p>
+      </div>
+    </section>
+
+    <section id="panelH1b" class="panel" role="tabpanel" aria-labelledby="tabH1b" hidden>
+      <div class="card hero-card">
+        <div class="card-top">
+          <span class="card-kicker">8 C.F.R. § 214.1(l)(2)</span>
+          <span id="h1bBadge" class="badge badge-neutral">Enter Date</span>
+        </div>
+
+        <div class="hero-readout">
+          <output id="h1bRemaining" dir="ltr">—</output>
+          <span id="h1bUnit" class="hero-unit">days left</span>
+        </div>
+
+        <div id="h1bMeterTrack" class="meter" role="progressbar" aria-label="H-1B grace period progress" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0">
+          <div id="h1bMeterFill" class="meter-fill"></div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <span class="stat-label">Final Deadline</span>
+            <strong id="h1bDeadline" class="stat-val num">—</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Grace Window Day</span>
+            <strong id="h1bDayCount" class="stat-val num" dir="ltr">—</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>Cessation &amp; I-94 Dates</h2>
+          <button id="h1bSample" type="button" class="btn-subtle">Sample</button>
+        </div>
+        <div class="field-grid">
+          <label class="field">
+            <span>Last Day of Employment</span>
+            <input id="h1bLastDay" type="date">
+          </label>
+          <label class="field">
+            <span>I-94 Expiration (Optional Cap)</span>
+            <input id="h1bI94" type="date">
+          </label>
+          <label class="field">
+            <span>Check As Of</span>
+            <input id="h1bAsOf" type="date">
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>Key Grace Period Milestones</h2>
+        </div>
+        <div class="milestone-list">
+          <div class="milestone-row">
+            <span>Day 1 (After Last Work Day)</span>
+            <strong id="h1bStartOut" class="num">—</strong>
+          </div>
+          <div class="milestone-row">
+            <span>Day 45 (Recommended Filing Target)</span>
+            <strong id="h1bDay45Out" class="num">—</strong>
+          </div>
+          <div class="milestone-row">
+            <span>Final Day (Day 60 or I-94 Cap)</span>
+            <strong id="h1bEndOut" class="num">—</strong>
+          </div>
+        </div>
+        <p class="micro-note">Ends 60 consecutive calendar days after cessation or on I-94 expiration, whichever is earlier. Keep a 1-day safety buffer.</p>
+      </div>
+    </section>
+
+    <div class="action-bar">
+      <button id="copySummary" type="button" class="btn-primary">Copy Calculation Summary</button>
+      <button id="reset" type="button" class="btn-danger-ghost" data-text="clear">Reset Data</button>
+    </div>
+
+    <p class="disclaimer-box">
+      <strong>Local reference only — not formal tax, immigration, or legal advice.</strong>
+      All passport, EAD, and employment dates stay strictly on your device.
+      Sources: IRS Pub. 519 (26 U.S.C. § 7701(b)), 8 C.F.R. § 214.2(f)(10)(ii)(E), and 8 C.F.R. § 214.1(l)(2).
+    </p>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help &amp; Legal Sources</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-actions">
+      <button id="shareTool" type="button" class="btn-secondary" data-text="shareTool">Share tool link</button>
+    </div>
+
+    <section class="help-section">
+      <h3>Disclaimer &amp; Statutory Constants (US)</h3>
+      <p><strong>For local estimation only — not formal tax or legal advice.</strong> Consult a CPA, tax attorney, or Designated School Official (DSO) before filing or making status decisions.</p>
+      <ul class="help-list">
+        <li><strong>IRS Substantial Presence Test (26 U.S.C. § 7701(b)(3)):</strong> Met when present <strong>31+ days</strong> in the testing year AND weighted days (<code>1× Y + 1/3× (Y−1) + 1/6× (Y−2)</code>) equal <strong>183.00+</strong> without rounding up.</li>
+        <li><strong>F-1 / J-1 Exempt Years (26 U.S.C. § 7701(b)(5)):</strong> Student visa holders are generally exempt from counting SPT days for up to <strong>5 calendar years</strong> (Form 8843 still required).</li>
+        <li><strong>OPT Unemployment Cap (8 C.F.R. § 214.2(f)(10)(ii)(E)):</strong> Up to <strong>90 cumulative calendar days</strong> during 12-month Initial OPT, or <strong>150 days</strong> total with a 24-month STEM extension.</li>
+        <li><strong>H-1B Grace Period (8 C.F.R. § 214.1(l)(2)):</strong> Up to <strong>60 consecutive calendar days</strong> after cessation of employment, capped at your <strong>I-94 expiration date</strong> if earlier.</li>
+      </ul>
+      <p class="micro-note"><strong>Scope:</strong> Built for U.S. federal tax and visa rules (US · en-US). Passport and employment dates never leave your browser.</p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="us-183-test.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=us-183-test&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" hidden>Undo</button>
+  </div>
+</body>
+</html>
