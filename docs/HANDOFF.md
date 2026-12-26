@@ -30,7 +30,8 @@
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
 
-- 待發布與 `publish-app.mjs us-183-test --publish --queue` 投遞後更新本節實際狀態。
+- **本機共用清單 (`catalog.local`)**：已執行 `node tools/catalog.mjs --add us-183-test "IRS 183-Day & Visa Clock"` 登記，並於收尾前執行 `--refresh`。
+- **公開目錄 (`webApps`)**：已透過 `node tools/publish-app.mjs us-183-test --publish --queue` 投遞至 `directory_queue`（佇列 id `182`，`status: "pending"`，標註 `(A)` 類硬地區限定 `data-region="US"`），待 `webApps` 專屬窗口執行 `directory-queue.mjs flush` 批次收錄並加上 `data-region="US"`。
 
 ## 本機預覽、測試、建置及發布指令
 
@@ -48,12 +49,14 @@ node tools/stability-smoke.mjs us-183-test
 
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
 
-- 預計儲存庫：`peterkuo/us-183-test`（public，`main` 分支根目錄啟用 GitHub Pages）
-- 預計正式網址：`https://peterkuo.github.io/us-183-test/`
+- 公開儲存庫：`https://github.com/peterkuo/us-183-test`（`main` 分支根目錄啟用 GitHub Pages，HTTPS forced）
+- 正式網址：`https://peterkuo.github.io/us-183-test/`
+- 已確認部署：commit `cb04b4c0dbf03d82184803f75727564aed4ca764`，deployment id `8855292688`，`state: "success"`（`pages/builds/latest`: `status: "built"`）。
 
 ## 如何查核線上版本與本機待發布內容
 
-- 見下方執行紀錄。
+- 本機目前版本：`v001`（畫面顯示 `v001 · Beta by TaiOne`）。
+- 遠端對齊：`git rev-parse HEAD` 與 `git ls-remote origin refs/heads/main` 核對一致；因本機 shell 連線 `peterkuo.github.io:443` 逾時，已透過 `gh api repos/peterkuo/us-183-test/deployments/8855292688/statuses` 確認 GitHub Pages 部署為 `success`，實機瀏覽器直開線上網址列為待開確認項。
 
 ## 統計、搜尋驗證及索引狀態
 
