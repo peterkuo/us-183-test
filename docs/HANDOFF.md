@@ -73,3 +73,5 @@ node tools/stability-smoke.mjs us-183-test
 - 本工具採靜態前端公式試算，僅供參考，不構成正式稅務或移民法律建議；特殊情況（如 Form 8840 Closer Connection、Dual-Status 年、F-1 超過 5 年後之實質居留認定、STEM OPT 失業細節、H-1B 轉身分或 I-94 錯誤）須洽專業人士確認。
 - 目前本機 `gh` OAuth Token 含 `repo` 權限但無 `workflow` scope，為免 `git push` 遭拒，首版未推送 `.github/workflows/verify.yml`（不影響 Pages 部署與本機驗收；日後若需雲端 CI 可於 GitHub 網頁或補 `workflow` scope 後加入）。
 - 未來由 `Beta` 轉正式版前，須依 `languages.md` 補齊 18 語系 UI 並通過 5 角色黑盒假人驗貨（`PERSONA-QA.md`）。
+
+- 2026-12-27 (v002): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
