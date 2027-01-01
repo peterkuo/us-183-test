@@ -27,6 +27,7 @@ const messages = {
     "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
     "fixedVersion": "This standalone HTML file runs completely offline and never updates itself. Download it again for a newer version.",
     "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "moreApps": "More apps by TaiOne",
     "feedback": "Report issue / suggestion / wish",
     "clear": "Reset Data",
     "checkUpdate": "Check for updates and install",

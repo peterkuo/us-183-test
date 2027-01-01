@@ -35,7 +35,9 @@ test('one portable file with same version and full license', () => {
   assert.ok(html.includes(read('LICENSE').trimEnd()));
   assert.match(read('version.js').trim(), /^const RELEASE = 'v(?:\d{3}|[1-9]\d{3,})';$/);
   assert.ok(html.includes(read('version.js').trim()));
-  const stripped = html.replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
+  const home = '<a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne</a>';
+  assert.ok(html.includes(home));
+  const stripped = html.replace(home, '').replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
   assert.doesNotMatch(stripped, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+&amp;lang=en"/);
   assert.doesNotMatch(read('style.css'),/@import\b|url\(/i);
@@ -298,6 +300,8 @@ test('archive builder refuses networked, unlicensed or unsupported storage copie
   const html = read('offline.html'), license = read('LICENSE');
   const version = html.match(/const RELEASE = '(v\d+)';/)[1];
   assert.match(fixedHTML(html,version,license),/Content-Security-Policy/);
+  assert.throws(() => fixedHTML(html.replace('webApps/"', 'webApps/other"'), version, license));
+  assert.throws(() => fixedHTML(html + '<a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne</a>', version, license));
   assert.throws(()=>fixedHTML(html+'fetch(url)',version,license));
   assert.throws(()=>fixedHTML(html,version,''));
   assert.throws(()=>fixedHTML(html+'localStorage.clear()',version,license));
@@ -340,6 +344,9 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
 });
 
 test('domain calculations: SPT exact sixths, F-1 exempt, OPT 90d/150d, H-1B 60d + I-94 cap', () => {
+  const kitCode = read('calc-kit.js');
+  const descCode = read('calc-descriptor.js');
+  const calcCode = read('calc.js');
   const appCode = read('app.js');
   const stubEl = () => ({
     textContent: '', value: '', hidden: false, disabled: false, className: '',
@@ -360,45 +367,57 @@ test('domain calculations: SPT exact sixths, F-1 exempt, OPT 90d/150d, H-1B 60d 
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     history: { go() {} },
     messages,
-    RELEASE: 'v001',
+    RELEASE: 'v003',
     URLSearchParams,
+    Intl,
     setTimeout,
     clearTimeout,
-    Math, Date, Number, String, Boolean, Array, Object, JSON
+    Math, Date, Number, String, Boolean, Array, Object, JSON, BigInt, Map, Set, RegExp, Error, TypeError, RangeError, Symbol
   };
-  runInNewContext(appCode, ctx);
+  runInNewContext(kitCode, ctx);
+  runInNewContext(descCode, ctx);
+  runInNewContext(calcCode, ctx);
+  const api = runInNewContext(appCode + '\n;({ LAW_META, isLawReviewDue, getLawBannerState, computeSpt, computeOpt, computeH1b, parseISODate, formatISODate, sanitizeState });', ctx);
+
+  // LAW_META & reviewDue check (R130/R196)
+  assert.equal(api.LAW_META.region, 'US');
+  assert.equal(api.LAW_META.taxYear, 2026);
+  assert.equal(api.LAW_META.reviewDue, '2027-01-15');
+  assert.equal(api.isLawReviewDue(new Date('2027-01-01T12:00:00Z')), false);
+  assert.equal(api.isLawReviewDue(new Date('2027-01-16T12:00:00Z')), true);
+  assert.equal(api.getLawBannerState(new Date('2027-01-16T12:00:00Z')).visible, true);
 
   // 1) Exact 183 boundary: 122 + 122/3 + 122/6 = 183.00 -> Met
-  const sptExact = ctx.computeSpt({
+  const sptExact = api.computeSpt({
     spt: { testingYear: 2026, exemptYears: {}, manualDays: { 2026: 122, 2025: 122, 2024: 122 }, stays: [] }
-  }, ctx.parseISODate('2026-06-01'));
+  }, api.parseISODate('2026-06-01'));
   assert.equal(sptExact.substantialPresenceMet, true);
   assert.equal(sptExact.totalSixths, 1098);
 
   // 2) 182.833 (1097 sixths) must NOT round up to 183
-  const sptJustUnder = ctx.computeSpt({
+  const sptJustUnder = api.computeSpt({
     spt: { testingYear: 2026, exemptYears: {}, manualDays: { 2026: 122, 2025: 122, 2024: 121 }, stays: [] }
-  }, ctx.parseISODate('2026-06-01'));
+  }, api.parseISODate('2026-06-01'));
   assert.equal(sptJustUnder.substantialPresenceMet, false);
   assert.equal(sptJustUnder.totalSixths, 1097);
 
   // 3) 31-day floor: 30 + 365/3 + 365/6 = 212.5 -> NOT met because < 31 days in 2026
-  const sptFloor = ctx.computeSpt({
+  const sptFloor = api.computeSpt({
     spt: { testingYear: 2026, exemptYears: {}, manualDays: { 2026: 30, 2025: 365, 2024: 365 }, stays: [] }
-  }, ctx.parseISODate('2026-06-01'));
+  }, api.parseISODate('2026-06-01'));
   assert.equal(sptFloor.met183, true);
   assert.equal(sptFloor.met31, false);
   assert.equal(sptFloor.substantialPresenceMet, false);
 
   // 4) F-1 exempt year zeros out countable days for that year
-  const sptF1 = ctx.computeSpt({
+  const sptF1 = api.computeSpt({
     spt: { testingYear: 2026, exemptYears: { 2026: true }, manualDays: { 2026: 250, 2025: 0, 2024: 0 }, stays: [] }
-  }, ctx.parseISODate('2026-06-01'));
+  }, api.parseISODate('2026-06-01'));
   assert.equal(sptF1.substantialPresenceMet, false);
   assert.equal(sptF1.totalWeighted, 0);
 
   // 5) Overlapping stays deduplicated and inclusive of arrival + departure
-  const optRes = ctx.computeOpt({
+  const optRes = api.computeOpt({
     opt: {
       program: 'initial',
       eadStart: '2026-01-01',
@@ -406,16 +425,35 @@ test('domain calculations: SPT exact sixths, F-1 exempt, OPT 90d/150d, H-1B 60d 
       asOf: '2026-02-09',
       jobs: [{ start: '2026-01-21', end: '', current: true }]
     }
-  }, ctx.parseISODate('2026-02-09'));
+  }, api.parseISODate('2026-02-09'));
   // Jan 1..Jan 20 unemployed = 20 days
   assert.equal(optRes.used, 20);
   assert.equal(optRes.remaining, 70);
 
   // 6) H-1B 60-day grace period capped by earlier I-94
-  const h1bCapped = ctx.computeH1b({
+  const h1bCapped = api.computeH1b({
     h1b: { lastDay: '2026-03-01', i94: '2026-04-10', asOf: '2026-03-11' }
-  }, ctx.parseISODate('2026-03-11'));
+  }, api.parseISODate('2026-03-11'));
   assert.equal(h1bCapped.cappedByI94, true);
-  assert.equal(ctx.formatISODate(h1bCapped.deadlineMs), '2026-04-10');
+  assert.equal(api.formatISODate(h1bCapped.deadlineMs), '2026-04-10');
   assert.equal(h1bCapped.remaining, 30);
+
+  // 7) State preservation & corrupt JSON resilience on us-183-test.state.v1
+  const v1Sample = {
+    schemaVersion: 1,
+    activeTab: 'spt',
+    spt: {
+      testingYear: 2026,
+      exemptYears: { 2024: true },
+      manualDays: { 2025: 120, 2026: 90 },
+      stays: [{ id: 'st-1', entry: '2026-01-05', exit: '2026-02-05', present: false }]
+    },
+    opt: { program: 'stem', eadStart: '2026-01-01', eadEnd: '2026-12-31', asOf: '2026-03-01', jobs: [{ id: 'jb-1', start: '2026-02-01', end: '', current: true }] },
+    h1b: { lastDay: '2026-03-01', i94: '2026-04-15', asOf: '2026-03-10' }
+  };
+  const roundTripped = api.sanitizeState(JSON.parse(JSON.stringify(v1Sample)));
+  assert.deepEqual(JSON.parse(JSON.stringify(roundTripped)), v1Sample);
+  const corruptRecovered = api.sanitizeState(null);
+  assert.equal(corruptRecovered.schemaVersion, 1);
+  assert.equal(Array.isArray(corruptRecovered.spt.stays), true);
 });

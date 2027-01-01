@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html data-region="US" lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,6 +17,9 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -37,6 +40,8 @@
       <svg class="icon-inline" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
       <span data-text="regionTag">US Tax &amp; Visa · 100% Local · Zero Upload</span>
     </div>
+
+    <p id="lawExpiryBanner" class="law-banner" role="status" hidden></p>
 
     <div id="errorBanner" class="error-banner" role="alert" hidden>
       <span id="errorText">Something went wrong restoring saved state.</span>
@@ -90,6 +95,7 @@
         <p id="sptNote" class="insight-note" hidden></p>
       </div>
 
+      <div class="panel-side">
       <div class="card">
         <div class="section-head">
           <h2>3-Year Weighted Ledger</h2>
@@ -148,6 +154,7 @@
         <div id="stayList" class="entry-list"></div>
         <p class="micro-note">Both arrival and departure days count (IRS Pub. 519). Overlapping stays merge automatically.</p>
       </div>
+      </div>
     </section>
 
     <section id="panelOpt" class="panel" role="tabpanel" aria-labelledby="tabOpt" hidden>
@@ -181,6 +188,7 @@
         </div>
       </div>
 
+      <div class="panel-side">
       <div class="card">
         <div class="section-head">
           <h2>EAD Authorization Window</h2>
@@ -212,6 +220,7 @@
         <div id="jobList" class="entry-list"></div>
         <p class="micro-note">Counts calendar days without qualifying employment from EAD start through evaluation date (8 C.F.R. § 214.2(f)).</p>
       </div>
+      </div>
     </section>
 
     <section id="panelH1b" class="panel" role="tabpanel" aria-labelledby="tabH1b" hidden>
@@ -242,6 +251,7 @@
         </div>
       </div>
 
+      <div class="panel-side">
       <div class="card">
         <div class="section-head">
           <h2>Cessation &amp; I-94 Dates</h2>
@@ -283,6 +293,7 @@
         </div>
         <p class="micro-note">Ends 60 consecutive calendar days after cessation or on I-94 expiration, whichever is earlier. Keep a 1-day safety buffer.</p>
       </div>
+      </div>
     </section>
 
     <div class="action-bar">
@@ -294,6 +305,7 @@
       <strong>Local reference only — not formal tax, immigration, or legal advice.</strong>
       All passport, EAD, and employment dates stay strictly on your device.
       Sources: IRS Pub. 519 (26 U.S.C. § 7701(b)), 8 C.F.R. § 214.2(f)(10)(ii)(E), and 8 C.F.R. § 214.1(l)(2).
+      <span class="rule-meta" dir="ltr">Rule: us-irs-spt-2026 · 2026-01-01 to 2026-12-31 · Review due 2027-01-15</span>
     </p>
   </main>
 
@@ -344,6 +356,7 @@
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne</a>
         <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=us-183-test&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>

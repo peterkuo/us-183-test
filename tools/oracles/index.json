@@ -1,0 +1,513 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "us-183-test",
+  "cases": [
+    {
+      "id": "US-SPT-120-120-120-NONRESIDENT",
+      "kind": "official-example",
+      "origin": "official-example",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "S1:IRS-SPT",
+        "S2:IRS-Pub519",
+        "docs/LAW-SPEC.md#Case-1"
+      ],
+      "input": {
+        "daysCurrentYear": "120",
+        "daysPriorYear1": "120",
+        "daysPriorYear2": "120"
+      },
+      "expected": {
+        "totalSixths": "1080",
+        "weightedHundredths": "18000",
+        "met31": true,
+        "met183": false,
+        "meetsSpt": false,
+        "maxSafeDays": "122",
+        "safeDaysLeft": "2"
+      },
+      "derivation": [
+        "120 * 1 + 120 * (1/3) + 120 * (1/6) = 120 + 40 + 20 = 180.00 days (1080 sixths)",
+        "120 >= 31 (met31 = true), 1080 < 1098 (met183 = false) -> meetsSpt = false",
+        "prevSixths = 240 + 120 = 360 -> maxSafeDays = floor((1097 - 360) / 6) = 122 -> safeDaysLeft = 2"
+      ]
+    },
+    {
+      "id": "US-SPT-123-120-120-RESIDENT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "S1:IRS-SPT",
+        "docs/LAW-SPEC.md#Case-2"
+      ],
+      "input": {
+        "daysCurrentYear": "123",
+        "daysPriorYear1": "120",
+        "daysPriorYear2": "120"
+      },
+      "expected": {
+        "totalSixths": "1098",
+        "weightedHundredths": "18300",
+        "met31": true,
+        "met183": true,
+        "meetsSpt": true,
+        "closerConnectionCandidate": true,
+        "safeDaysLeft": "0",
+        "exceededBy": "1"
+      },
+      "derivation": [
+        "123 * 1 + 120 / 3 + 120 / 6 = 123 + 40 + 20 = 183.00 days (1098 sixths)",
+        "123 >= 31 and 1098 >= 1098 -> meetsSpt = true; 123 < 183 -> Form 8840 closerConnectionCandidate = true",
+        "maxSafeDays = 122 -> exceededBy = 1"
+      ]
+    },
+    {
+      "id": "US-SPT-30-365-365-FLOOR-FAIL",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "S1:IRS-SPT",
+        "docs/LAW-SPEC.md#Case-3"
+      ],
+      "input": {
+        "daysCurrentYear": "30",
+        "daysPriorYear1": "365",
+        "daysPriorYear2": "365"
+      },
+      "expected": {
+        "totalSixths": "1275",
+        "weightedHundredths": "21250",
+        "met31": false,
+        "met183": true,
+        "meetsSpt": false,
+        "maxSafeDays": "30",
+        "safeDaysLeft": "0"
+      },
+      "derivation": [
+        "30*6 + 365*2 + 365*1 = 180 + 730 + 365 = 1275 sixths (212.50 days >= 183)",
+        "Current year 30 < 31 statutory floor -> meetsSpt = false"
+      ]
+    },
+    {
+      "id": "US-SPT-183-0-0-EXACT-CURRENT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "S1:IRS-SPT",
+        "docs/LAW-SPEC.md#Case-4"
+      ],
+      "input": {
+        "daysCurrentYear": "183",
+        "daysPriorYear1": "0",
+        "daysPriorYear2": "0"
+      },
+      "expected": {
+        "totalSixths": "1098",
+        "weightedHundredths": "18300",
+        "met31": true,
+        "met183": true,
+        "meetsSpt": true,
+        "closerConnectionCandidate": false,
+        "maxSafeDays": "182",
+        "exceededBy": "1"
+      },
+      "derivation": [
+        "183 + 0 + 0 = 183.00 days (1098 sixths) >= 183 and >= 31 -> meetsSpt = true",
+        "Current year 183 is not < 183 -> Form 8840 closerConnectionCandidate = false"
+      ]
+    },
+    {
+      "id": "US-SPT-31-365-365-FLOOR-PASS",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "S1:IRS-SPT",
+        "docs/LAW-SPEC.md#Case-5"
+      ],
+      "input": {
+        "daysCurrentYear": "31",
+        "daysPriorYear1": "365",
+        "daysPriorYear2": "365"
+      },
+      "expected": {
+        "totalSixths": "1281",
+        "weightedHundredths": "21350",
+        "met31": true,
+        "met183": true,
+        "meetsSpt": true,
+        "closerConnectionCandidate": true,
+        "exceededBy": "1"
+      },
+      "derivation": [
+        "31*6 + 365*2 + 365*1 = 186 + 730 + 365 = 1281 sixths = 213.50 days",
+        "31 >= 31 and 1281 >= 1098 -> meetsSpt = true"
+      ]
+    },
+    {
+      "id": "US-SPT-122-122-121-1097-NO-ROUND-UP",
+      "kind": "rounding-edge",
+      "origin": "historical-regression",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "S2:IRS-Pub519",
+        "us-183-test/tools/verify.mjs"
+      ],
+      "input": {
+        "daysCurrentYear": "122",
+        "daysPriorYear1": "122",
+        "daysPriorYear2": "121"
+      },
+      "expected": {
+        "totalSixths": "1097",
+        "weightedHundredths": "18283",
+        "met31": true,
+        "met183": false,
+        "meetsSpt": false
+      },
+      "derivation": [
+        "122*6 + 122*2 + 121*1 = 732 + 244 + 121 = 1097 sixths = 182.833... days",
+        "Per IRS Pub. 519 fractions are not rounded up: 1097 < 1098 -> meetsSpt = false"
+      ]
+    },
+    {
+      "id": "US-SPT-F1-EXEMPT-250-ZEROED",
+      "kind": "exempt-student",
+      "origin": "independent-reference-formula",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "IRC-7701(b)(5)",
+        "S2:IRS-Pub519"
+      ],
+      "input": {
+        "daysCurrentYear": "250",
+        "daysPriorYear1": "200",
+        "daysPriorYear2": "100",
+        "exemptCurrent": true
+      },
+      "expected": {
+        "countableY0": "0",
+        "totalSixths": "500",
+        "met31": false,
+        "meetsSpt": false,
+        "safeDaysLeft": "-1",
+        "exceededBy": "0"
+      },
+      "derivation": [
+        "Current year exempt -> countableY0 = 0, weightedSixthsY0 = 0",
+        "Prior years: 200*2 + 100*1 = 500 sixths; safeDaysLeft sentinel -1 indicates exempt current year"
+      ]
+    },
+    {
+      "id": "US-OPT-INITIAL-90D-20USED",
+      "kind": "opt-normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "8-CFR-214.2(f)(10)(ii)(E)",
+        "us-183-test/tools/verify.mjs"
+      ],
+      "input": {
+        "daysCurrentYear": "0",
+        "daysPriorYear1": "0",
+        "daysPriorYear2": "0",
+        "optProgram": "initial",
+        "optWindowDays": "40",
+        "optEmployedDays": "20"
+      },
+      "expected": {
+        "optCap": "90",
+        "optUsed": "20",
+        "optRemaining": "70",
+        "optExceeded": false,
+        "optNearCap": false
+      },
+      "derivation": [
+        "Jan 1..Feb 9 inclusive = 40 days; employed Jan 21..Feb 9 = 20 days -> used = 20, remaining = 90 - 20 = 70"
+      ]
+    },
+    {
+      "id": "US-OPT-STEM-150D-160USED-EXCEEDED",
+      "kind": "opt-boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "8-CFR-214.2(f)(10)(ii)(E)"
+      ],
+      "input": {
+        "daysCurrentYear": "0",
+        "daysPriorYear1": "0",
+        "daysPriorYear2": "0",
+        "optProgram": "stem",
+        "optWindowDays": "200",
+        "optEmployedDays": "40"
+      },
+      "expected": {
+        "optCap": "150",
+        "optUsed": "160",
+        "optRemaining": "-10",
+        "optExceeded": true,
+        "optNearCap": true
+      },
+      "derivation": [
+        "STEM OPT cap = 150 days; used = 200 - 40 = 160 -> remaining = -10 (exceeded = true)"
+      ]
+    },
+    {
+      "id": "US-H1B-60D-I94-CAPPED-30LEFT",
+      "kind": "h1b-boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "us-irs-spt-2026",
+      "sourceRefs": [
+        "8-CFR-214.1(l)(2)",
+        "us-183-test/tools/verify.mjs"
+      ],
+      "input": {
+        "daysCurrentYear": "0",
+        "daysPriorYear1": "0",
+        "daysPriorYear2": "0",
+        "h1bDeadlineOffsetDays": "40",
+        "h1bDaysSinceLastDay": "10"
+      },
+      "expected": {
+        "h1bTotalWindow": "40",
+        "h1bRemaining": "30",
+        "h1bDayNumber": "10",
+        "h1bActiveEmployment": false,
+        "h1bPastDeadline": false,
+        "h1bCappedByI94": true
+      },
+      "derivation": [
+        "Last day 2026-03-01, I-94 2026-04-10 (+40d < +60d) -> capped at 40d; as of 2026-03-11 (+10d) -> Day 10 of 40, 30 days remaining"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "US-SPT-AMOUNT-001: Whole non-negative calendar days 0..366 rejecting decimals, negatives, and grouping separators",
+      "digits": 0,
+      "decimal": ".",
+      "allowGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "366",
+      "grouped": [
+        "1,00",
+        null
+      ],
+      "extra": [
+        [
+          "0",
+          0
+        ],
+        [
+          "120",
+          120
+        ],
+        [
+          "366",
+          366
+        ],
+        [
+          "367",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "12.5",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "daysCurrentYearField": {
+        "basis": "US-SPT-FIELD-Y0: Out-of-range or malformed testing-year days retract totalSixths and recover cleanly",
+        "field": "daysCurrentYear",
+        "outputId": "totalSixths",
+        "valid": [
+          "120",
+          1080
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "1.5",
+            null
+          ],
+          [
+            "367",
+            null
+          ],
+          [
+            "0",
+            360
+          ],
+          [
+            "120",
+            1080
+          ]
+        ]
+      },
+      "daysPriorYear1Field": {
+        "basis": "US-SPT-FIELD-Y1: Out-of-range prior-year-1 days retract totalSixths",
+        "field": "daysPriorYear1",
+        "outputId": "totalSixths",
+        "valid": [
+          "120",
+          1080
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "367",
+            null
+          ],
+          [
+            "0",
+            840
+          ],
+          [
+            "120",
+            1080
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "spt31DayFloorBoundary": {
+        "basis": "IRC-7701(b)(3): Current year requires >= 31 days even when weighted total >= 183",
+        "field": "daysCurrentYear",
+        "outputId": "meetsSpt",
+        "before": [
+          {
+            "daysCurrentYear": "30",
+            "daysPriorYear1": "365",
+            "daysPriorYear2": "365"
+          },
+          false
+        ],
+        "at": [
+          {
+            "daysCurrentYear": "31",
+            "daysPriorYear1": "365",
+            "daysPriorYear2": "365"
+          },
+          true
+        ],
+        "after": [
+          {
+            "daysCurrentYear": "32",
+            "daysPriorYear1": "365",
+            "daysPriorYear2": "365"
+          },
+          true
+        ]
+      },
+      "spt183WeightedBoundary": {
+        "basis": "IRC-7701(b)(3): 122+122/3+121/6 = 1097/6 (182.83) fails; 122+122/3+122/6 = 1098/6 (183.00) meets SPT",
+        "field": "daysPriorYear2",
+        "outputId": "meetsSpt",
+        "before": [
+          {
+            "daysCurrentYear": "122",
+            "daysPriorYear1": "122",
+            "daysPriorYear2": "121"
+          },
+          false
+        ],
+        "at": [
+          {
+            "daysCurrentYear": "122",
+            "daysPriorYear1": "122",
+            "daysPriorYear2": "122"
+          },
+          true
+        ],
+        "after": [
+          {
+            "daysCurrentYear": "122",
+            "daysPriorYear1": "122",
+            "daysPriorYear2": "123"
+          },
+          true
+        ]
+      },
+      "opt90CapBoundary": {
+        "basis": "8-CFR-214.2(f)(10)(ii)(E): Initial OPT allows up to 90 days; day 91 exceeds cap",
+        "field": "optWindowDays",
+        "outputId": "optExceeded",
+        "before": [
+          {
+            "optProgram": "initial",
+            "optWindowDays": "89",
+            "optEmployedDays": "0"
+          },
+          false
+        ],
+        "at": [
+          {
+            "optProgram": "initial",
+            "optWindowDays": "90",
+            "optEmployedDays": "0"
+          },
+          false
+        ],
+        "after": [
+          {
+            "optProgram": "initial",
+            "optWindowDays": "91",
+            "optEmployedDays": "0"
+          },
+          true
+        ]
+      },
+      "h1b60GraceBoundary": {
+        "basis": "8-CFR-214.1(l)(2): H-1B grace period ends after day 60; day 61 is past deadline",
+        "field": "h1bDaysSinceLastDay",
+        "outputId": "h1bPastDeadline",
+        "before": [
+          {
+            "h1bDeadlineOffsetDays": "60",
+            "h1bDaysSinceLastDay": "59"
+          },
+          false
+        ],
+        "at": [
+          {
+            "h1bDeadlineOffsetDays": "60",
+            "h1bDaysSinceLastDay": "60"
+          },
+          false
+        ],
+        "after": [
+          {
+            "h1bDeadlineOffsetDays": "60",
+            "h1bDaysSinceLastDay": "61"
+          },
+          true
+        ]
+      }
+    }
+  }
+}

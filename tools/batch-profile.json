@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "US-SPT-AMOUNT-001: Whole non-negative calendar days 0..366 rejecting decimals, negatives, and grouping separators",
+      "regional": true
+    },
+    "daysCurrentYearField": {
+      "kind": "field",
+      "basis": "US-SPT-FIELD-Y0: Out-of-range or malformed testing-year days retract totalSixths and recover cleanly",
+      "regional": true
+    },
+    "daysPriorYear1Field": {
+      "kind": "field",
+      "basis": "US-SPT-FIELD-Y1: Out-of-range prior-year-1 days retract totalSixths",
+      "regional": true
+    },
+    "spt31DayFloorBoundary": {
+      "kind": "boundary",
+      "basis": "IRC-7701(b)(3): Current year requires >= 31 days even when weighted total >= 183",
+      "regional": true
+    },
+    "spt183WeightedBoundary": {
+      "kind": "boundary",
+      "basis": "IRC-7701(b)(3): 122+122/3+121/6 = 1097/6 (182.83) fails; 122+122/3+122/6 = 1098/6 (183.00) meets SPT",
+      "regional": true
+    },
+    "opt90CapBoundary": {
+      "kind": "boundary",
+      "basis": "8-CFR-214.2(f)(10)(ii)(E): Initial OPT allows up to 90 days; day 91 exceeds cap",
+      "regional": true
+    },
+    "h1b60GraceBoundary": {
+      "kind": "boundary",
+      "basis": "8-CFR-214.1(l)(2): H-1B grace period ends after day 60; day 61 is past deadline",
+      "regional": true
+    }
+  }
+}

@@ -15,7 +15,11 @@
 
 ## 檔案分工、資料保存、版本與快取機制
 
-- 入口與程式：`index.html`、`style.css`、`app.js`、`locales.js`、`site.js`、`download.js`、`versions.js`、`version.js`、`sw.js`、`manifest.webmanifest`。
+- **目前版本**：`v003 · Beta`（已完成 A 軌 `calculator-kit` 同位取代換代，`v003` 待推送發布；`origin/main` 原為 `v002` commit `dc67d25`）。
+
+## 檔案分工、資料保存、版本與快取機制
+- 入口與程式：`index.html`、`style.css`、`calc-kit.js`、`calc-descriptor.js`、`calc.js`、`app.js`、`locales.js`、`site.js`、`download.js`、`versions.js`、`version.js`、`sw.js`、`manifest.webmanifest`。
+- `calculator-kit` 描述檔與驗證資產：`tools/calculator-kit/descriptor.json`、`tools/calculator-kit/calculator-kit.lock.json`、`tools/calculator-kit/calc-kit.css`、`tools/calculator-kit/runtime/*`、`tools/oracles/index.json`（10 筆獨立 Oracle + R230 探針）、`tools/batch-profile.json`、`tools/batch-probes.mjs`。
 - 資料保存：僅存於本機 `localStorage`（鍵名 `us-183-test.state.v1`，含 `schemaVersion: 1` 與損毀 JSON 容錯降級）。
 - 離線與歷史：`tools/prepare-preview.mjs` 編版並重建 `offline.html`；`tools/history.mjs` 封存舊版時會執行 `localStorage` 隔離正則檢查，因此 `app.js` 僅使用 `localStorage.getItem/setItem/removeItem`。
 
@@ -55,8 +59,8 @@ node tools/stability-smoke.mjs us-183-test
 
 ## 如何查核線上版本與本機待發布內容
 
-- 本機目前版本：`v001`（畫面顯示 `v001 · Beta by TaiOne`）。
-- 遠端對齊：`git rev-parse HEAD` 與 `git ls-remote origin refs/heads/main` 核對一致；因本機 shell 連線 `peterkuo.github.io:443` 逾時，已透過 `gh api repos/peterkuo/us-183-test/deployments/8855292688/statuses` 確認 GitHub Pages 部署為 `success`，實機瀏覽器直開線上網址列為待開確認項。
+- **本機目前版本**：`v003`（畫面顯示 `v003 · Beta by TaiOne`，`origin/main` 基準為 `v002`）。
+- **遠端對齊**：待本輪 `git commit & push origin main` 完成後，以 `git rev-parse HEAD` 與 `git ls-remote origin refs/heads/main` 核對。
 
 ## 統計、搜尋驗證及索引狀態
 
@@ -75,3 +79,24 @@ node tools/stability-smoke.mjs us-183-test
 - 未來由 `Beta` 轉正式版前，須依 `languages.md` 補齊 18 語系 UI 並通過 5 角色黑盒假人驗貨（`PERSONA-QA.md`）。
 
 - 2026-12-27 (v002): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
+
+## v003 本機候選
+
+phase6 wave3 US-183-TEST-P2-001 年天數超限未提示 local_candidate、US-183-TEST-P3-001 說明缺少作品目錄入口 local_candidate。Chrome 與離線版原例、邊界及恢復紀錄見 _codex-review/lifecycle-20261229/phase6/wave3/T4/us-183-test.json。未提交、發布或獨立驗收。
+
+## v003 A 軌 `calculator-kit` 同位取代驗收（2027-01-01）
+
+- **R0 法規確認**：`node tools/check-law-spec.mjs us-183-test --require-r0-verified` → PASS（`R0-VERIFIED`，S1/S2 雙來源、5 筆獨立抽查）。
+- **Parity Matrix（零功能閹割）**：承接並保留全部既有功能與未提交 `v003` 改進：SPT 整數六分之一精算、31 天最低門檻、2024–2027 測試年與閏年上限、安全天數與 Form 8840 提示、F-1/J-1 免稅年、護照出入境拆年去重合併與 Undo、手動超限提示（`0–365 → 365`）、OPT 90d/150d 與工作期間扣除、H-1B 60d + I-94 較早上限與里程碑、`copyWithSelection` 複製備援、`#moreApps` 與 `#shareTool` 隔離、`data-region="US"`。
+- **架構換代**：核心法定算術 100% 移入 `tools/calculator-kit/descriptor.json` DAG，編譯產出 16 份單庫獨立資產（`calc-kit.js` / `calc-descriptor.js` / `calculator-kit.lock.json` / `runtime/*` / `batch-profile.json` / `batch-probes.mjs`），`calc.js` 統一導出 `LAW_META`、`isLawReviewDue()` 與 `getLawBannerState()`（保留 `us-183-test.state.v1` 與僅呼叫 `localStorage.getItem/setItem/removeItem` 之封存隔離）。
+- **桌機雙欄與 UX 微調**：`min-width: 900px` 雙欄一屏排版、精簡 3 年輸入框寬度、`#toastUndo` 補滿 `44px` 熱區、切分頁／開說明頁自動收合非 Undo 提示、補上 `#lawExpiryBanner`（依 `America/New_York` 判定，維持開放試算）與免責區規則追蹤碼。
+- **自動化驗收全綠**：
+  - `node --test tools/verify.mjs`：20/20 PASS（含 `LAW_META` / `reviewDue` 與狀態保留測試）。
+  - `node tools/verify-calc-app.mjs us-183-test --require-law-spec --smoke`：`ok: true`（`oracleCount: 10`, `r230Checks: 7`, `stability-lint --strict` 0 error / 0 warn, `stability-smoke` 8/8 gates）。
+  - 三方對拍（`HEAD:app.js` × 新 `calc.js` × 獨立 Oracle）：**1,407 / 1,407 全數吻合**（0 regressions / 0 unresolved / 0 bothWrong），4,221 項不變量全過，雙向回退演練（v1 → 升級增改 → 回退再新增 → 重升）PASS、損毀 JSON 原鍵保留 PASS、5/5 雙向突變測試攔截 PASS。
+- **雙端 Chrome 截圖與評審團 2.1 自評**：桌機 `1280×800`（`headerH: 44px`, `scrollH: 816px`, `ovX: false`, `tinyButtons: []`, `occludedControls: []`）與手機 `390×844`（`headerH: 44px`, `ovX: false`, `tinyButtons: []`, `occludedControls: []`）＋ `file://offline.html` 零 console 錯誤；**自評 93 / 100（0 P0 / 0 P1，含 R203 最短路徑）**。
+- **待實機與轉正項目**：iPhone/iPad Safari 與 Android Chrome 加入主畫面、摘 `Beta` 前 18 語 UI 與黑盒假人驗貨。
+
+## 本機交接
+
+phase9 T4 v003 本機靜態增量。0 錯誤、12 警告 → 0 錯誤、2 警告。LAW_META、複核期限缺完整適用起訖、原始複核日及官方依據，兩項保留待查。 Chrome 桌機與手機尺寸、網頁與離線證據見 _codex-review/lifecycle-20261229/phase9/T4/us-183-test.json。未提交、發布或獨立驗收。

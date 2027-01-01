@@ -41,4 +41,4 @@
 
 ## 📥 第四層：近期討論收件區（待壓縮）
 
-（目前無未壓縮項目）
+- `2027-01-01`｜A 軌 `calculator-kit` 同位取代（`v003`）｜核心 SPT/OPT/H-1B 法定算術已移入 `tools/calculator-kit/descriptor.json` 並編譯產出 16 份單庫獨立資產，`calc.js` 統一導出 `LAW_META`、`isLawReviewDue()` 與 `getLawBannerState()`（依 `America/New_York` 判定，逾 `reviewDue: 2027-01-15` 或 `historicalReference` 維持開放試算並顯示低調黃條）。`us-183-test.state.v1` 與 `localStorage.getItem/setItem/removeItem`-only 封存隔離完全保留；三方對拍 1,407/1,407 一致、10 筆獨立 Oracle 全過、雙向回退演練與 5/5 突變攔截全過、`stability-lint --strict` 由 0 err / 2 warn 歸零至 **0 err / 0 warn**。

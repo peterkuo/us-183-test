@@ -1,11 +1,39 @@
 'use strict';
 
-// Pure local IRS Substantial Presence Test, OPT unemployment, and H-1B grace period engine.
+// UI controller for IRS 183-Day Substantial Presence Test, OPT unemployment, and H-1B grace period.
+// Delegates 100% of statutory arithmetic & LAW_META checks to US183Calc (calculator-kit engine).
 // NOTE: Avoid referencing global storage identifiers outside getItem/setItem/removeItem so archive isolation passes.
 
-const STORAGE_KEY = 'us-183-test.state.v1';
-const SCHEMA_VERSION = 1;
-const DAY_MS = 86400000;
+const calc = typeof US183Calc !== 'undefined'
+  ? US183Calc
+  : (typeof module !== 'undefined' && typeof require === 'function' ? require('./calc.js') : null);
+
+if (!calc) {
+  throw new Error('US183Calc (calc.js) must be loaded before app.js');
+}
+
+const {
+  STORAGE_KEY,
+  SCHEMA_VERSION,
+  DAY_MS,
+  LAW_META,
+  isLawReviewDue,
+  getLawBannerState,
+  todayISO,
+  parseISODate,
+  formatISODate,
+  formatDisplayDate,
+  addDays,
+  diffDaysInclusive,
+  daysInYear,
+  mergeIntervals,
+  countStayDaysByYear,
+  computeSpt,
+  computeOpt,
+  computeH1b,
+  defaultState,
+  sanitizeState
+} = calc;
 
 const el = id => document.getElementById(id);
 const dialog = document.querySelector('dialog');
@@ -51,415 +79,6 @@ if (toastUndo) {
   };
 }
 
-// Strict UTC calendar-day helpers (immune to local DST shifts)
-function todayISO() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function parseISODate(str) {
-  if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
-  const [y, m, d] = str.split('-').map(Number);
-  const ms = Date.UTC(y, m - 1, d);
-  const check = new Date(ms);
-  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) {
-    return null;
-  }
-  return ms;
-}
-
-function formatISODate(ms) {
-  const d = new Date(ms);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function formatDisplayDate(ms) {
-  if (!Number.isFinite(ms)) return '—';
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const d = new Date(ms);
-  return `${months[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
-}
-
-function addDays(ms, days) {
-  return ms + days * DAY_MS;
-}
-
-function diffDaysInclusive(startMs, endMs) {
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return 0;
-  return Math.floor((endMs - startMs) / DAY_MS) + 1;
-}
-
-function daysInYear(year) {
-  const start = Date.UTC(year, 0, 1);
-  const end = Date.UTC(year + 1, 0, 1);
-  return Math.round((end - start) / DAY_MS);
-}
-
-function mergeIntervals(intervals) {
-  const valid = intervals
-    .filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end >= item.start)
-    .map(item => ({ start: item.start, end: item.end }))
-    .sort((a, b) => a.start - b.start || a.end - b.end);
-  if (!valid.length) return [];
-  const merged = [valid[0]];
-  for (let i = 1; i < valid.length; i++) {
-    const prev = merged[merged.length - 1];
-    const cur = valid[i];
-    if (cur.start <= prev.end + DAY_MS) {
-      if (cur.end > prev.end) prev.end = cur.end;
-    } else {
-      merged.push(cur);
-    }
-  }
-  return merged;
-}
-
-function countStayDaysByYear(stays, years, fallbackTodayMs) {
-  const rawIntervals = [];
-  for (const stay of stays) {
-    const startMs = parseISODate(stay.entry);
-    const endMs = stay.present ? fallbackTodayMs : parseISODate(stay.exit);
-    if (startMs !== null && endMs !== null && endMs >= startMs) {
-      rawIntervals.push({ start: startMs, end: endMs });
-    }
-  }
-  const merged = mergeIntervals(rawIntervals);
-  const counts = {};
-  for (const y of years) counts[y] = 0;
-  for (const iv of merged) {
-    for (const y of years) {
-      const yStart = Date.UTC(y, 0, 1);
-      const yEnd = Date.UTC(y, 11, 31);
-      const overlapStart = Math.max(iv.start, yStart);
-      const overlapEnd = Math.min(iv.end, yEnd);
-      if (overlapEnd >= overlapStart) {
-        counts[y] += diffDaysInclusive(overlapStart, overlapEnd);
-      }
-    }
-  }
-  return counts;
-}
-
-function computeSpt(state, fallbackTodayMs) {
-  const y0 = Number(state.spt.testingYear) || 2026;
-  const years = [y0, y0 - 1, y0 - 2];
-  const stayCounts = countStayDaysByYear(state.spt.stays, years, fallbackTodayMs);
-
-  const rows = years.map((yr, idx) => {
-    const hasStays = stayCounts[yr] > 0;
-    const rawDays = hasStays ? stayCounts[yr] : Math.max(0, Math.min(daysInYear(yr), Number(state.spt.manualDays[yr]) || 0));
-    const exempt = Boolean(state.spt.exemptYears[yr]);
-    const countableDays = exempt ? 0 : rawDays;
-    const weightNum = idx === 0 ? 6 : idx === 1 ? 2 : 1; // in sixths
-    const weightedSixths = countableDays * weightNum;
-    return {
-      year: yr,
-      idx,
-      hasStays,
-      rawDays,
-      exempt,
-      countableDays,
-      weightedSixths,
-      weightedValue: weightedSixths / 6
-    };
-  });
-
-  const totalSixths = rows[0].weightedSixths + rows[1].weightedSixths + rows[2].weightedSixths;
-  const totalWeighted = totalSixths / 6;
-  const met31 = rows[0].countableDays >= 31;
-  const met183 = totalSixths >= 183 * 6; // exact 1098 sixths
-  const substantialPresenceMet = met31 && met183;
-
-  // Remaining safe days in testing year y0 before meeting SPT
-  const prevSixths = rows[1].weightedSixths + rows[2].weightedSixths;
-  const maxByWeight = Math.floor((1097 - prevSixths) / 6);
-  const maxSafeDays = Math.min(daysInYear(y0), Math.max(30, maxByWeight));
-  const safeDaysLeft = rows[0].exempt ? null : Math.max(0, maxSafeDays - rows[0].countableDays);
-  const exceededBy = rows[0].exempt ? 0 : Math.max(0, rows[0].countableDays - maxSafeDays);
-
-  let status = 'Nonresident';
-  let tone = 'ok';
-  let note = '';
-  if (rows[0].exempt) {
-    status = 'F-1 Exempt Year';
-    tone = 'neutral';
-    note = `Year ${y0} is marked F-1/J-1 exempt (0 countable SPT days). File Form 8843 if required.`;
-  } else if (substantialPresenceMet) {
-    status = 'Substantial Presence Met';
-    tone = 'alert';
-    if (rows[0].countableDays < 183) {
-      note = `Present ${rows[0].countableDays} days in ${y0} (< 183 alone): check Form 8840 Closer Connection Exception.`;
-    }
-  } else if (!met31 && met183) {
-    status = 'Under 31-Day Floor';
-    tone = 'warn';
-    note = `Weighted total ≥ 183, but ${y0} has ${rows[0].countableDays} days (< 31-day minimum). Day 31 triggers SPT.`;
-  } else if (safeDaysLeft !== null && safeDaysLeft <= 15) {
-    status = 'Near 183 Threshold';
-    tone = 'warn';
-  }
-
-  return {
-    testingYear: y0,
-    rows,
-    totalSixths,
-    totalWeighted,
-    met31,
-    met183,
-    substantialPresenceMet,
-    maxSafeDays,
-    safeDaysLeft,
-    exceededBy,
-    status,
-    tone,
-    note
-  };
-}
-
-function computeOpt(state, fallbackTodayMs) {
-  const cap = state.opt.program === 'stem' ? 150 : 90;
-  const eadStartMs = parseISODate(state.opt.eadStart);
-  const eadEndMs = parseISODate(state.opt.eadEnd);
-  const asOfMs = parseISODate(state.opt.asOf) ?? fallbackTodayMs;
-
-  if (eadStartMs === null) {
-    return {
-      cap,
-      ready: false,
-      used: 0,
-      remaining: cap,
-      status: 'Enter EAD',
-      tone: 'neutral',
-      clockText: '—'
-    };
-  }
-
-  const evalEndMs = eadEndMs !== null ? Math.min(asOfMs, eadEndMs) : asOfMs;
-  if (evalEndMs < eadStartMs) {
-    return {
-      cap,
-      ready: true,
-      used: 0,
-      remaining: cap,
-      status: 'Pre-Start',
-      tone: 'neutral',
-      clockText: `Starts ${formatDisplayDate(eadStartMs)}`
-    };
-  }
-
-  const totalWindowDays = diffDaysInclusive(eadStartMs, evalEndMs);
-  const jobIntervals = [];
-  let employedAtEval = false;
-  for (const job of state.opt.jobs) {
-    const s = parseISODate(job.start);
-    const e = job.current ? evalEndMs : parseISODate(job.end);
-    if (s !== null && e !== null && e >= s) {
-      const clampedStart = Math.max(s, eadStartMs);
-      const clampedEnd = Math.min(e, evalEndMs);
-      if (clampedEnd >= clampedStart) {
-        jobIntervals.push({ start: clampedStart, end: clampedEnd });
-      }
-      if (job.current || (s <= evalEndMs && e >= evalEndMs)) {
-        employedAtEval = true;
-      }
-    }
-  }
-  const mergedJobs = mergeIntervals(jobIntervals);
-  let employedDays = 0;
-  for (const iv of mergedJobs) {
-    employedDays += diffDaysInclusive(iv.start, iv.end);
-  }
-
-  const used = Math.max(0, totalWindowDays - employedDays);
-  const remaining = cap - used;
-
-  let status = 'Within Cap';
-  let tone = 'ok';
-  if (remaining < 0) {
-    status = 'Cap Exceeded';
-    tone = 'alert';
-  } else if (remaining <= 15) {
-    status = 'Near Cap';
-    tone = 'warn';
-  }
-
-  let clockText = '';
-  if (remaining < 0) {
-    clockText = `Exceeded by ${Math.abs(remaining)}d`;
-  } else if (employedAtEval) {
-    clockText = 'Employed · Clock Paused';
-  } else {
-    const exhaustMs = addDays(evalEndMs, remaining);
-    clockText = `Running · Cap on ${formatDisplayDate(exhaustMs)}`;
-  }
-
-  return {
-    cap,
-    ready: true,
-    used,
-    remaining,
-    status,
-    tone,
-    clockText
-  };
-}
-
-function computeH1b(state, fallbackTodayMs) {
-  const lastDayMs = parseISODate(state.h1b.lastDay);
-  const i94Ms = parseISODate(state.h1b.i94);
-  const asOfMs = parseISODate(state.h1b.asOf) ?? fallbackTodayMs;
-
-  if (lastDayMs === null) {
-    return {
-      ready: false,
-      remaining: null,
-      dayNumber: null,
-      status: 'Enter Date',
-      tone: 'neutral',
-      deadlineMs: null,
-      startMs: null,
-      day45Ms: null,
-      cappedByI94: false
-    };
-  }
-
-  const startMs = addDays(lastDayMs, 1);
-  const rawDay60Ms = addDays(lastDayMs, 60);
-  const cappedByI94 = i94Ms !== null && i94Ms < rawDay60Ms;
-  const deadlineMs = cappedByI94 ? i94Ms : rawDay60Ms;
-  const day45Ms = Math.min(addDays(lastDayMs, 45), deadlineMs);
-  const totalWindow = Math.max(0, diffDaysInclusive(startMs, deadlineMs));
-
-  let remaining;
-  let dayNumber;
-  let status;
-  let tone;
-
-  if (asOfMs <= lastDayMs) {
-    remaining = totalWindow;
-    dayNumber = 0;
-    status = 'Active Employment';
-    tone = 'ok';
-  } else if (asOfMs > deadlineMs) {
-    remaining = -Math.floor((asOfMs - deadlineMs) / DAY_MS);
-    dayNumber = totalWindow;
-    status = 'Grace Period Ended';
-    tone = 'alert';
-  } else {
-    remaining = Math.floor((deadlineMs - asOfMs) / DAY_MS);
-    dayNumber = diffDaysInclusive(startMs, asOfMs);
-    if (remaining <= 10) {
-      status = 'Final Days';
-      tone = 'alert';
-    } else if (remaining <= 20) {
-      status = 'Action Needed';
-      tone = 'warn';
-    } else {
-      status = 'Active Grace Period';
-      tone = 'ok';
-    }
-  }
-
-  return {
-    ready: true,
-    remaining,
-    dayNumber,
-    totalWindow,
-    status,
-    tone,
-    deadlineMs,
-    startMs,
-    day45Ms,
-    cappedByI94
-  };
-}
-
-function defaultState() {
-  const today = todayISO();
-  const yr = new Date().getFullYear();
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    activeTab: 'spt',
-    spt: {
-      testingYear: yr >= 2024 && yr <= 2027 ? yr : 2026,
-      exemptYears: {},
-      manualDays: {},
-      stays: []
-    },
-    opt: {
-      program: 'initial',
-      eadStart: '',
-      eadEnd: '',
-      asOf: today,
-      jobs: []
-    },
-    h1b: {
-      lastDay: '',
-      i94: '',
-      asOf: today
-    }
-  };
-}
-
-function sanitizeState(raw) {
-  const base = defaultState();
-  if (!raw || typeof raw !== 'object') return base;
-  if (raw.activeTab === 'spt' || raw.activeTab === 'opt' || raw.activeTab === 'h1b') {
-    base.activeTab = raw.activeTab;
-  }
-  if (raw.spt && typeof raw.spt === 'object') {
-    const ty = Number(raw.spt.testingYear);
-    if (ty >= 2024 && ty <= 2027) base.spt.testingYear = ty;
-    if (raw.spt.exemptYears && typeof raw.spt.exemptYears === 'object') {
-      for (const [k, v] of Object.entries(raw.spt.exemptYears)) {
-        if (/^\d{4}$/.test(k)) base.spt.exemptYears[k] = Boolean(v);
-      }
-    }
-    if (raw.spt.manualDays && typeof raw.spt.manualDays === 'object') {
-      for (const [k, v] of Object.entries(raw.spt.manualDays)) {
-        if (/^\d{4}$/.test(k)) {
-          const n = Math.max(0, Math.min(366, Math.floor(Number(v) || 0)));
-          base.spt.manualDays[k] = n;
-        }
-      }
-    }
-    if (Array.isArray(raw.spt.stays)) {
-      base.spt.stays = raw.spt.stays.slice(0, 60).map(s => ({
-        id: String(s?.id || Math.random().toString(36).slice(2, 9)),
-        entry: typeof s?.entry === 'string' ? s.entry : '',
-        exit: typeof s?.exit === 'string' ? s.exit : '',
-        present: Boolean(s?.present)
-      }));
-    }
-  }
-  if (raw.opt && typeof raw.opt === 'object') {
-    if (raw.opt.program === 'stem' || raw.opt.program === 'initial') base.opt.program = raw.opt.program;
-    if (typeof raw.opt.eadStart === 'string') base.opt.eadStart = raw.opt.eadStart;
-    if (typeof raw.opt.eadEnd === 'string') base.opt.eadEnd = raw.opt.eadEnd;
-    if (typeof raw.opt.asOf === 'string' && parseISODate(raw.opt.asOf) !== null) base.opt.asOf = raw.opt.asOf;
-    if (Array.isArray(raw.opt.jobs)) {
-      base.opt.jobs = raw.opt.jobs.slice(0, 40).map(j => ({
-        id: String(j?.id || Math.random().toString(36).slice(2, 9)),
-        start: typeof j?.start === 'string' ? j.start : '',
-        end: typeof j?.end === 'string' ? j.end : '',
-        current: Boolean(j?.current)
-      }));
-    }
-  }
-  if (raw.h1b && typeof raw.h1b === 'object') {
-    if (typeof raw.h1b.lastDay === 'string') base.h1b.lastDay = raw.h1b.lastDay;
-    if (typeof raw.h1b.i94 === 'string') base.h1b.i94 = raw.h1b.i94;
-    if (typeof raw.h1b.asOf === 'string' && parseISODate(raw.h1b.asOf) !== null) base.h1b.asOf = raw.h1b.asOf;
-  }
-  return base;
-}
-
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -470,9 +89,9 @@ function loadState() {
   }
 }
 
-function saveState(state) {
+function saveState(nextState) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
   } catch {}
 }
 
@@ -486,6 +105,14 @@ function hasUserEntries() {
   return false;
 }
 window.hasUserEntries = hasUserEntries;
+
+function renderLawBanner() {
+  const banner = el('lawExpiryBanner');
+  if (!banner) return;
+  const info = getLawBannerState(new Date());
+  banner.hidden = !info.visible;
+  banner.textContent = info.text;
+}
 
 function setBadge(node, text, tone) {
   if (!node) return;
@@ -647,7 +274,7 @@ function renderSpt() {
     if (row.hasStays) {
       inp.value = String(row.rawDays);
       inp.disabled = true;
-      el('daysSource' + row.idx).textContent = row.exempt ? `Stays (0 counted)` : 'From stays';
+      el('daysSource' + row.idx).textContent = row.exempt ? 'Stays (0 counted)' : 'From stays';
     } else {
       inp.disabled = false;
       const manual = state.spt.manualDays[row.year];
@@ -815,6 +442,7 @@ function renderH1b() {
 }
 
 function renderAll() {
+  renderLawBanner();
   renderTabs();
   renderSpt();
   renderOpt();
@@ -853,10 +481,14 @@ function buildSummaryText() {
   ].join('\n');
 }
 
+function hideInfoToast() {
+  if (!undoAction) hideToast();
+}
+
 // Wire navigation tabs
-el('tabSpt').onclick = () => { state.activeTab = 'spt'; saveState(state); renderTabs(); };
-el('tabOpt').onclick = () => { state.activeTab = 'opt'; saveState(state); renderTabs(); };
-el('tabH1b').onclick = () => { state.activeTab = 'h1b'; saveState(state); renderTabs(); };
+el('tabSpt').onclick = () => { hideInfoToast(); state.activeTab = 'spt'; saveState(state); renderTabs(); };
+el('tabOpt').onclick = () => { hideInfoToast(); state.activeTab = 'opt'; saveState(state); renderTabs(); };
+el('tabH1b').onclick = () => { hideInfoToast(); state.activeTab = 'h1b'; saveState(state); renderTabs(); };
 
 // Wire SPT controls
 el('sptYear').onchange = () => {
@@ -878,8 +510,13 @@ for (let i = 0; i < 3; i++) {
     const raw = el(DAY_INPUT_IDS[i]).value;
     const n = raw === '' ? 0 : Math.max(0, Math.min(daysInYear(yr), Math.floor(Number(raw) || 0)));
     state.spt.manualDays[yr] = n;
+    const adjusted = raw !== '' && Number(raw) !== n;
     saveState(state);
     renderSpt();
+    if (adjusted) {
+      el(DAY_INPUT_IDS[i]).value = String(n);
+      el('daysSource' + i).textContent += ' · 0–' + daysInYear(yr) + ' → ' + n;
+    }
   };
 }
 el('addStay').onclick = () => {
@@ -955,8 +592,8 @@ el('h1bSample').onclick = () => {
 el('copySummary').onclick = async () => {
   const text = buildSummaryText();
   try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
+    if ((navigator.clipboard?.writeText || typeof document.execCommand === 'function')) {
+      await copyWithSelection(text);
       showToast('Calculation summary copied');
       return;
     }
@@ -979,7 +616,7 @@ el('reset').onclick = () => {
 };
 
 // Help dialog, share tool link (R053 - clean URL, no dates), keyboard shortcuts
-el('help').onclick = () => dialog.showModal();
+el('help').onclick = () => { hideInfoToast(); dialog.showModal(); };
 el('shareTool').onclick = async () => {
   const shareUrl = 'https://peterkuo.github.io/us-183-test/';
   const title = 'IRS 183-Day & Visa Clock';
@@ -993,8 +630,8 @@ el('shareTool').onclick = async () => {
     }
   }
   try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(shareUrl);
+    if ((navigator.clipboard?.writeText || typeof document.execCommand === 'function')) {
+      await copyWithSelection(shareUrl);
       showToast(messages.en.shareCopied);
       return;
     }
@@ -1037,3 +674,26 @@ el('errorReload').onclick = () => {
 };
 
 renderAll();
+
+async function copyWithSelection(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch { /* Try the selected text below. */ }
+  const field = document.createElement('textarea');
+  const focus = document.activeElement;
+  field.value = text;
+  field.readOnly = true;
+  field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  try {
+    (document.querySelector('dialog:modal') || document.body).append(field);
+    field.focus({ preventScroll: true });
+    field.select();
+    if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+  } finally {
+    field.remove();
+    focus?.focus({ preventScroll: true });
+  }
+}
